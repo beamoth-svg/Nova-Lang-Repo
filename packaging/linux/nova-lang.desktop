@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nova Lang
+Comment=Nova Lang editor and runner
+Exec=AppRun %F
+Icon=nova-lang
+Categories=Development;IDE;
+Terminal=false

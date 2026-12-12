@@ -1,0 +1,90 @@
+#!/bin/sh
+# Nova Lang launcher.
+#   Nova-Lang-x86_64.AppImage                  open the editor
+#   Nova-Lang-x86_64.AppImage datei.nova       open a file in the editor
+#   Nova-Lang-x86_64.AppImage --run datei.nova run a script in the terminal
+#   Nova-Lang-x86_64.AppImage --install        install for this user (menu, .nova files, 'nova-lang' command)
+#   Nova-Lang-x86_64.AppImage --uninstall      remove the installation again
+
+HERE="$(dirname "$(readlink -f "$0")")"
+BIN="$HERE/nova-lang-bin/nova-lang"
+DATA="$HOME/.local/share/nova-lang"
+APP_COPY="$DATA/Nova-Lang.AppImage"
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+APPS_DIR="$HOME/.local/share/applications"
+MIME_DIR="$HOME/.local/share/mime/packages"
+BIN_DIR="$HOME/.local/bin"
+
+case "$1" in
+  --run)
+    shift
+    exec "$BIN" --nova-run "$@"
+    ;;
+
+  --install)
+    SRC="${APPIMAGE:-$0}"
+    mkdir -p "$DATA" "$ICON_DIR" "$APPS_DIR" "$MIME_DIR" "$BIN_DIR"
+
+    # 1. Copy the AppImage to a fixed place, so it still works after the download is moved or deleted
+    cp "$SRC" "$APP_COPY" && chmod +x "$APP_COPY"
+
+    # 2. Icon
+    cp "$HERE/nova-lang.png" "$ICON_DIR/nova-lang.png"
+
+    # 3. Command 'nova-lang' in the terminal: nova-lang datei.nova
+    printf '%s\n' '#!/bin/sh' "exec \"$APP_COPY\" --run \"\$@\"" > "$BIN_DIR/nova-lang"
+    chmod +x "$BIN_DIR/nova-lang"
+
+    # 4. Menu entry
+    printf '%s\n' \
+      '[Desktop Entry]' \
+      'Type=Application' \
+      'Name=Nova Lang' \
+      'Comment=Nova Lang editor and runner' \
+      "Exec=\"$APP_COPY\" %F" \
+      'Icon=nova-lang' \
+      'Terminal=false' \
+      'Categories=Development;IDE;' \
+      'MimeType=text/x-nova;' \
+      > "$APPS_DIR/nova-lang.desktop"
+
+    # 5. File type for .nova files
+    printf '%s\n' \
+      '<?xml version="1.0" encoding="UTF-8"?>' \
+      '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">' \
+      '  <mime-type type="text/x-nova">' \
+      '    <comment>Nova Lang script</comment>' \
+      '    <glob pattern="*.nova"/>' \
+      '  </mime-type>' \
+      '</mime-info>' \
+      > "$MIME_DIR/nova-lang.xml"
+
+    # 6. Let the desktop pick up the changes
+    update-mime-database "$HOME/.local/share/mime" 2>/dev/null
+    update-desktop-database "$APPS_DIR" 2>/dev/null
+    xdg-mime default nova-lang.desktop text/x-nova 2>/dev/null
+    gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null
+
+    echo "Nova Lang is installed."
+    echo "  Menu entry and double-click on .nova files: ready"
+    echo "  Terminal command: nova-lang datei.nova"
+    case ":$PATH:" in
+      *":$BIN_DIR:"*) ;;
+      *) echo "  Note: add $BIN_DIR to PATH to use the 'nova-lang' command (or open a new terminal)." ;;
+    esac
+    exit 0
+    ;;
+
+  --uninstall)
+    rm -rf "$DATA"
+    rm -f "$BIN_DIR/nova-lang" "$ICON_DIR/nova-lang.png" "$APPS_DIR/nova-lang.desktop" "$MIME_DIR/nova-lang.xml"
+    update-mime-database "$HOME/.local/share/mime" 2>/dev/null
+    update-desktop-database "$APPS_DIR" 2>/dev/null
+    echo "Nova Lang is removed."
+    exit 0
+    ;;
+
+  *)
+    exec "$BIN" "$@"
+    ;;
+esac

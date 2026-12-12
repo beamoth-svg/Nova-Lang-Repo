@@ -1,0 +1,11 @@
+# quick test
+x = 3
+say "hello from Nova", x
+repeat 2
+    say "tick"
+end
+if x > 2
+  say "big"
+else
+  say "small"
+end
